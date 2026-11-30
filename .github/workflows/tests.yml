@@ -1,0 +1,53 @@
+name: tests
+
+# Конвейер запускается при каждом push и pull request
+on: [push, pull_request]
+
+jobs:
+  # Этап 1. Дымовые тесты (Smoke): быстрая проверка основной функциональности
+  smoke:
+    name: Smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Run smoke tests
+        run: dotnet test --no-build --verbosity normal --filter "TestCategory=Smoke"
+
+  # Этап 2. Полный регрессионный набор (Regression) + отчет о покрытии (Coverlet)
+  regression:
+    name: Regression tests + coverage
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Run regression tests with coverage
+        run: >
+          dotnet test --no-build --verbosity normal
+          --filter "TestCategory=Regression"
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults
+          --logger "trx;LogFileName=test-results.trx"
+      - name: Build HTML coverage report
+        if: always()
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+          reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:"CoverageReport" -reporttypes:"Html;MarkdownSummaryGithub"
+          cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            CoverageReport
+            TestResults
