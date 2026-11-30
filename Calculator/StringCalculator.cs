@@ -26,7 +26,7 @@ public class StringCalculator
             throw new ArgumentException(
                 "Теріс сандарға рұқсат етілмейді: " + string.Join(", ", negatives));
 
-        return values.Where(v => v < MaxValue).Sum();
+        return values.Where(v => v <= MaxValue).Sum();
     }
 
     // Тақырып пішімі: "//;\n", "//[***]\n" немесе "//[*][%]\n"

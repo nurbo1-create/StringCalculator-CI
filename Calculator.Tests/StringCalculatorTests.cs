@@ -204,6 +204,20 @@ public void WhiteBox_UnclosedDelimiter_ThrowsFormatException()
         () => _calc.Add("//[***\n1[***2"));
 }
 
+
+    // Практическое задание 14. Регрессионный тест.
+    // Регрессия: после рефакторинга условие "v <= MaxValue" было заменено на "v < MaxValue",
+    // и число 1000 (граница допустимого диапазона) перестало учитываться в сумме.
+    // Тест закрепляет правильное поведение, чтобы ошибка не вернулась.
+    [TestCase("1000", 1000)]
+    [TestCase("1000,1000", 2000)]
+    [TestCase("//;\n1000;1", 1001)]
+    [Category("Regression")]
+    public void Regression_Number1000_IsIncludedInSum(string input, int expected)
+    {
+        Assert.That(_calc.Add(input), Is.EqualTo(expected));
+    }
+
 }
 
 
