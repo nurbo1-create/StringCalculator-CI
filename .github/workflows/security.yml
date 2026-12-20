@@ -1,0 +1,49 @@
+name: security
+
+# Зертханалық жұмыс №19: GitHub Actions арқылы автоматты қауіпсіздік тексеру.
+# Әр push / pull request кезінде және қолмен (Run workflow) іске қосылады.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # SCA: NuGet тәуелділіктеріндегі белгілі осалдықтарды (CVE) іздеу
+  dependency-scan:
+    name: Dependency vulnerability scan (SCA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore
+      - name: Check NuGet packages for known vulnerabilities
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vuln.txt
+          if grep -q "has the following vulnerable packages" vuln.txt; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
+          echo "### SCA: осал NuGet пакеттері табылмады ✅" >> "$GITHUB_STEP_SUMMARY"
+
+  # SAST: CodeQL бастапқы кодты іске қоспай-ақ осалдықтарға талдайды
+  codeql:
+    name: CodeQL static analysis (SAST)
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:csharp"
